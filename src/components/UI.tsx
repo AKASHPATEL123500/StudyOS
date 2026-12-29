@@ -7,4 +7,4 @@ export function Meter({value,color='#818cf8'}:{value:number;color?:string}){retu
 export const LinkRow=({title,subtitle,onClick,icon}:{title:string;subtitle?:string;onClick:()=>void;icon?:React.ReactNode})=><button className="link-row" onClick={onClick}><span className="link-icon">{icon||<ArrowRight size={17}/>}</span><span className="link-copy"><b>{title}</b>{subtitle&&<small>{subtitle}</small>}</span><ChevronRight size={17} className="muted"/></button>;
 export const Button=({children,variant='primary',...rest}:{children:React.ReactNode;variant?:'primary'|'ghost'|'danger'}&React.ButtonHTMLAttributes<HTMLButtonElement>)=><button className={'btn '+variant} {...rest}>{children}</button>;
 export function Stat({label,value,sub,color}:{label:string;value:string;sub?:string;color?:string}){return <Card className="stat"><span>{label}</span><strong style={{color}}>{value}</strong>{sub&&<small>{sub}</small>}</Card>}
-export const fmt=(min:number)=>`${Math.floor(Math.max(0,min)/60)}h ${Math.round(Math.max(0,min)%60)}m`;
+export const fmt=(min:number)=>{const total=Math.round(Math.max(0,min));return `${Math.floor(total/60)}h ${String(total%60).padStart(2,'0')}m`};

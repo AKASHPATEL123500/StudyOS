@@ -3,7 +3,7 @@ import {aggregateActivity,sessionStudyDate} from './activity';
 export const localDate=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 export const niceDate=(iso:string)=>new Date(iso+'T12:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
 export const dayIndex=(iso:string)=>new Date(iso+'T12:00:00').getDay();
-export const mins=(n:number)=>`${Math.floor(n/60)}h ${Math.round(n%60)}m`;
+export const mins=(n:number)=>{const total=Math.round(Math.max(0,n));return `${Math.floor(total/60)}h ${String(total%60).padStart(2,'0')}m`};
 export const pct=(n:number,d:number)=>d>0?Math.min(100,Math.round(n/d*100)):0;
 export const toTime=(min:number)=>`${Math.floor(min/60)}:${String(min%60).padStart(2,'0')}`;
 export const taskCategory=(s:Store,t:Task)=>t.categoryId||s.subjects.find(x=>x.id===t.subjectId)?.categoryId||'cs';

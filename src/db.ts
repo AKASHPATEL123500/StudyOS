@@ -3,6 +3,7 @@ import {initialData} from './seed';
 import type {Store} from './types';
 import {curriculumSeed,dsaLessons,preparingLessons,validateLesson} from './curriculum';
 import {isSharedProfile,sanitizeSharedProfile} from './privacy';
+import {seedPracticeProblems,validatePracticeProblem} from './features/dsa/practiceProblems';
 const DB_NAME='studyos-2027-local-v1';
 const getDB=()=>openDB(DB_NAME,1,{upgrade(db){if(!db.objectStoreNames.contains('store'))db.createObjectStore('store')}});
 export function migrateStore(input:Store):Store{
@@ -33,6 +34,10 @@ export function migrateStore(input:Store):Store{
   .concat(store.lessons.filter(saved=>!generatedLessons.some(seeded=>seeded.id===saved.id)));
  store.lessonProgress=Array.isArray(store.lessonProgress)?store.lessonProgress:[];
  store.exerciseProgress=Array.isArray(store.exerciseProgress)?store.exerciseProgress:[];
+ const savedProblems=Array.isArray(store.practiceProblems)?store.practiceProblems.filter(validatePracticeProblem).filter((problem,index,all)=>all.findIndex(item=>item.id===problem.id)===index):[];
+ const seededProblems=seedPracticeProblems();
+ store.practiceProblems=seededProblems.map(seeded=>savedProblems.find(saved=>saved.id===seeded.id)??seeded)
+  .concat(savedProblems.filter(saved=>!seededProblems.some(seeded=>seeded.id===saved.id)));
  store.activitySettings=store.activitySettings&&typeof store.activitySettings==='object'?store.activitySettings:{timeZone:'Asia/Kolkata',thresholds:[1,30,90,180],dailyTargetMinutes:60};
  store.sharedProfile=sanitizeSharedProfile(store.sharedProfile);
  store.curriculumVersion=1;
@@ -47,6 +52,7 @@ export function validateImport(raw:unknown):{valid:boolean;error?:string;data?:S
  if(d.version!==1||arrays.some(k=>!Array.isArray(d[k]))||!d.settings||typeof d.settings!=='object')return {valid:false,error:'Invalid StudyOS backup structure or version'};
  if(d.sharedProfile!==undefined&&!isSharedProfile(d.sharedProfile))return {valid:false,error:'Invalid shared profile in backup'};
  if(d.lessons!==undefined&&(!Array.isArray(d.lessons)||!d.lessons.every(validateLesson)))return {valid:false,error:'Invalid lesson content in backup'};
+ if(d.practiceProblems!==undefined&&(!Array.isArray(d.practiceProblems)||!d.practiceProblems.every(validatePracticeProblem)))return {valid:false,error:'Invalid practice problem content in backup'};
  const s=d as unknown as Store;
  if(s.resources.some(r=>typeof r.url!=='string'||(r.url!==''&&!/^https?:\/\//i.test(r.url))))return {valid:false,error:'Unsafe resource URL in backup'};
  if(s.topics.some(t=>typeof t.name!=='string'||typeof t.chapterId!=='string'))return {valid:false,error:'Invalid topic records'};

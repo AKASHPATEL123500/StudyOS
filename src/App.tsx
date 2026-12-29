@@ -8,6 +8,10 @@ import { DsaLearning } from "./features/DsaLearning";
 import { StudyActivity } from "./features/ActivityHeatmap";
 import { PrivacySettings } from "./features/Privacy";
 import { AdminSharedProfile } from "./features/AdminSharedProfile";
+import { Profile } from "./features/Profile";
+import { AdminDemoLogin } from "./features/AdminDemoLogin";
+import { AdminVisualizers } from "./features/AdminVisualizers";
+import { AdminPractice } from "./features/AdminPractice";
 import { Planner } from "./features/Planner";
 import { Timer } from "./features/Timer";
 import {
@@ -32,6 +36,7 @@ function Routes() {
   const { ready, error } = useData();
   if (!ready)
     return <div className="loading-screen">Preparing FocusPilot…</div>;
+  if (path === "/admin/login") return <AdminDemoLogin />;
   const isAdmin = path === "/admin" || path.startsWith("/admin/");
   const adminScreen =
     path === "/admin" ? (
@@ -46,6 +51,10 @@ function Routes() {
       <AdminCrud kind="topics" />
     ) : path === "/admin/lessons" ? (
       <AdminLessons />
+    ) : path === "/admin/visualizers" ? (
+      <AdminVisualizers />
+    ) : path === "/admin/practice" ? (
+      <AdminPractice />
     ) : path === "/admin/tasks" ? (
       <AdminCrud kind="tasks" />
     ) : path === "/admin/timetable" ? (
@@ -90,6 +99,8 @@ function Routes() {
       <Resources />
     ) : path === "/routine" ? (
       <Routine />
+    ) : path === "/profile" ? (
+      <Profile />
     ) : path === "/privacy" ? (
       <PrivacySettings />
     ) : (
