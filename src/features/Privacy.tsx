@@ -1,4 +1,4 @@
-import {useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {Button,Card} from '../components/UI';
 import {emptySharedProfile} from '../privacy';
 import {useData} from '../services/state';
@@ -11,6 +11,22 @@ export function PrivacySettings(){
  const [message,setMessage]=useState('');
  const [requesting,setRequesting]=useState(false);
  const locationRequest=useRef(0);
+ const [permission,setPermission]=useState<'checking'|'granted'|'prompt'|'denied'|'unsupported'>('checking');
+ useEffect(()=>{
+  let permissionStatus:PermissionStatus|undefined;
+  let onChange:(()=>void)|undefined;
+  let active=true;
+  if(!navigator.permissions?.query){setPermission('unsupported');return}
+  navigator.permissions.query({name:'geolocation'}).then(status=>{
+   if(!active)return;
+   permissionStatus=status;
+   const sync=()=>setPermission(status.state);
+   onChange=sync;
+   sync();
+   status.addEventListener('change',onChange);
+  }).catch(()=>{if(active)setPermission('unsupported')});
+  return()=>{active=false;if(permissionStatus&&onChange)permissionStatus.removeEventListener('change',onChange)};
+ },[]);
 
  const saveProfile=()=>{
   update(value=>({...value,sharedProfile:{...(value.sharedProfile??emptySharedProfile()),displayName:displayName.trim(),email:email.trim()}}),'Shared profile updated');
@@ -53,6 +69,7 @@ export function PrivacySettings(){
   <Card className="form-card">
    <h2>Optional one-time location sharing</h2>
    <p className="muted">Location is off by default. If enabled, it is saved only after you press the button and approve your browser’s location prompt. This is a one-time request—there is no background or live tracking and no IP address collection.</p>
+   <p className="privacy-location-summary">Browser permission: {permission==='checking'?'Checking…':permission==='unsupported'?'Status unavailable':permission}</p>
    <label className="consent-row"><input type="checkbox" checked={profile.shareLocation} onChange={event=>{const enabled=event.target.checked;if(!enabled){locationRequest.current+=1;setRequesting(false)}update(value=>{const current=value.sharedProfile??emptySharedProfile();return {...value,sharedProfile:{...current,shareLocation:enabled,...(!enabled?{location:undefined}:{})}}},'Location sharing consent updated');setMessage(enabled?'Location sharing consent enabled. Press the button below only when you want to share a location.':'Location sharing disabled and saved coordinates cleared.')}}/><span><b>I consent to sharing a location I explicitly choose to submit.</b><small>Turning this off deletes the saved coordinates.</small></span></label>
    <Button variant="ghost" onClick={requestLocation} disabled={!profile.shareLocation||requesting}>{requesting?'Requesting location…':'Share my current location'}</Button>
    {profile.location&&profile.shareLocation&&<p className="privacy-location-summary">Location last shared {new Date(profile.location.sharedAt).toLocaleString()} (accuracy about {Math.round(profile.location.accuracy)} m).</p>}

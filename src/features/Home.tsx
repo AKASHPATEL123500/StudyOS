@@ -5,6 +5,7 @@ import {Card,Section,Empty,Meter,Stat,fmt} from '../components/UI';
 import {activeBlocks,categoryMinutes,localDate,studyMinutes,weekData} from '../utils';
 import {dateInTimeZone} from '../activity';
 import {ActivityHeatmap} from './ActivityHeatmap';
+import {nextDsaTopic} from './dsa/journey';
 
 export function Home(){
  const {s}=useData();
@@ -23,9 +24,11 @@ export function Home(){
  const upcoming=blocks.find(b=>Number(b.start.slice(0,2))*60+Number(b.start.slice(3))>minute);
  const categories=s.categories.filter(x=>!x.archived).sort((a,b)=>a.order-b.order);
  const topicChapter=new Map(s.chapters.map(chapter=>[chapter.id,chapter]));
- const dsaTopic=s.topics.find(topic=>topic.id===s.learningLastTopicId)||s.topics.find(topic=>topicChapter.get(topic.chapterId)?.subjectId==='dsa'&&['learning','practicing','revision'].includes(topic.status));
+ const rememberedTopic=s.topics.find(topic=>topic.id===s.learningLastTopicId&&s.lessons.some(lesson=>lesson.topicId===topic.id&&lesson.status==='published'));
+ const inProgressDsa=s.topics.find(topic=>topicChapter.get(topic.chapterId)?.subjectId==='dsa'&&['learning','practicing','revision'].includes(topic.status)&&s.lessons.some(lesson=>lesson.topicId===topic.id&&lesson.status==='published'));
+ const dsaTopic=rememberedTopic||inProgressDsa||nextDsaTopic(s.topics,s.chapters,s.lessons,s.lessonProgress);
  const revisions=s.topics.filter(topic=>topic.revisionDate&&topic.revisionDate>=localToday&&!topic.archived).sort((a,b)=>(a.revisionDate||'').localeCompare(b.revisionDate||'')).slice(0,3);
- const sessions=[...s.sessions].sort((a,b)=>b.createdAt-a.createdAt).slice(0,5);
+ const sessions=s.sessions.filter(session=>Number.isFinite(session.seconds)&&session.seconds>0).sort((a,b)=>b.createdAt-a.createdAt).slice(0,5);
  return <>
   <div className="welcome"><span className="eyebrow">{new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'})}</span><h1>Make today count<span className="accent-dot">.</span></h1><p>Small, focused progress beats perfect plans.</p></div>
   <Card className="hero"><div className="hero-top"><span className="hero-label"><Flame size={17}/> TODAY'S FOCUS</span><span className="target-tag">{fmt(target)} goal</span></div><div className="hero-metric"><strong>{fmt(actual)}</strong><span>focused time</span></div><Meter value={target?actual/target*100:0}/><div className="hero-foot"><span>{fmt(Math.max(0,target-actual))} left to goal</span><span>{target?Math.round(actual/target*100):0}%</span></div><button className="hero-action" onClick={()=>navigate('/timer')}><Play size={18} fill="currentColor"/> Start focus session <ArrowUpRight size={17}/></button></Card>
