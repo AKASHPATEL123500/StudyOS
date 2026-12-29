@@ -717,7 +717,7 @@ export function AdminData() {
       <Card className="form-card">
         <h2>Backup & restore</h2>
         <p className="muted">
-          Download your curriculum, progress, timer, tasks and settings as JSON.
+          Download your curriculum, progress, timer, tasks, settings and any opted-in profile/location details as JSON.
         </p>
         <Button onClick={backup}>
           <Download size={17} /> Download full backup

@@ -6,6 +6,8 @@ import { Home } from "./features/Home";
 import { Learning } from "./features/Learning";
 import { DsaLearning } from "./features/DsaLearning";
 import { StudyActivity } from "./features/ActivityHeatmap";
+import { PrivacySettings } from "./features/Privacy";
+import { AdminSharedProfile } from "./features/AdminSharedProfile";
 import { Planner } from "./features/Planner";
 import { Timer } from "./features/Timer";
 import {
@@ -58,6 +60,8 @@ function Routes() {
       <AdminData />
     ) : path === "/admin/activity" ? (
       <AdminActivity />
+    ) : path === "/admin/users" ? (
+      <AdminSharedProfile />
     ) : (
       <AdminSettings />
     );
@@ -86,6 +90,8 @@ function Routes() {
       <Resources />
     ) : path === "/routine" ? (
       <Routine />
+    ) : path === "/privacy" ? (
+      <PrivacySettings />
     ) : (
       <More />
     );

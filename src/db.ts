@@ -2,6 +2,7 @@ import {openDB} from 'idb';
 import {initialData} from './seed';
 import type {Store} from './types';
 import {curriculumSeed,dsaLessons,preparingLessons,validateLesson} from './curriculum';
+import {isSharedProfile,sanitizeSharedProfile} from './privacy';
 const DB_NAME='studyos-2027-local-v1';
 const getDB=()=>openDB(DB_NAME,1,{upgrade(db){if(!db.objectStoreNames.contains('store'))db.createObjectStore('store')}});
 export function migrateStore(input:Store):Store{
@@ -33,16 +34,18 @@ export function migrateStore(input:Store):Store{
  store.lessonProgress=Array.isArray(store.lessonProgress)?store.lessonProgress:[];
  store.exerciseProgress=Array.isArray(store.exerciseProgress)?store.exerciseProgress:[];
  store.activitySettings=store.activitySettings&&typeof store.activitySettings==='object'?store.activitySettings:{timeZone:'Asia/Kolkata',thresholds:[1,30,90,180],dailyTargetMinutes:60};
+ store.sharedProfile=sanitizeSharedProfile(store.sharedProfile);
  store.curriculumVersion=1;
  return store;
 }
-export async function loadStore():Promise<Store>{const db=await getDB();const value=await db.get('store','main') as Store|undefined;return value?migrateStore(value):initialData()}
+export async function loadStore():Promise<Store>{const db=await getDB();const value=await db.get('store','main') as Store|undefined;return migrateStore(value??initialData())}
 export async function saveStore(s:Store){const db=await getDB();await db.put('store',s,'main')}
 export function validateImport(raw:unknown):{valid:boolean;error?:string;data?:Store}{
  if(!raw||typeof raw!=='object')return {valid:false,error:'Not a JSON object'};
  const d=raw as Record<string,unknown>;
  const arrays=['categories','subjects','chapters','topics','tasks','sessions','timeBlocks','routines','projects','resources','audit'];
  if(d.version!==1||arrays.some(k=>!Array.isArray(d[k]))||!d.settings||typeof d.settings!=='object')return {valid:false,error:'Invalid StudyOS backup structure or version'};
+ if(d.sharedProfile!==undefined&&!isSharedProfile(d.sharedProfile))return {valid:false,error:'Invalid shared profile in backup'};
  if(d.lessons!==undefined&&(!Array.isArray(d.lessons)||!d.lessons.every(validateLesson)))return {valid:false,error:'Invalid lesson content in backup'};
  const s=d as unknown as Store;
  if(s.resources.some(r=>typeof r.url!=='string'||(r.url!==''&&!/^https?:\/\//i.test(r.url))))return {valid:false,error:'Unsafe resource URL in backup'};

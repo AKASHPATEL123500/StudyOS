@@ -31,4 +31,6 @@ SSC CGL, Business & Financial Literacy and DSA in C++ now have named topic check
 
 Study activity is derived only from saved focus-timer sessions; opening the app, routine tasks, meals, cooking and sleep are not counted. Sessions are grouped by their completion date in `Asia/Kolkata`, so a session crossing midnight is credited to the date on which it ends. Rest days are not marked as failures. The heatmap thresholds and optional daily target can be changed in Admin > Study Activity.
 
+Privacy & sharing is opt-in: a learner may choose to share a name/email with the local Admin panel and may separately approve a one-time browser location request. Location is never requested in the background; disabling sharing clears saved coordinates. No IP, device fingerprint, or remote location lookup is collected. Shared details remain in this browser and can appear in exported backups. The app has no accounts or server sync, and `/admin` is not authenticated, so this is not a multi-user privacy boundary.
+
 The learning experience does not compile or execute learner code in the browser. `/admin` is a local-first management interface, not a securely private hosted backend. The existing GitHub Pages PWA and deployment workflow are unchanged.

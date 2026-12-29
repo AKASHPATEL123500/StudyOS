@@ -78,6 +78,15 @@
 .exercise-actions{display:flex;flex-wrap:wrap;gap:8px}
 .exercise-state{flex:1;min-width:150px;margin:0}
 .exercise-actions .btn{font-size:.7rem}
+.consent-row{display:flex;align-items:flex-start;gap:12px;padding:14px;border:1px solid #383841;border-radius:12px;background:#121216;color:#eee}
+.consent-row input{width:18px;height:18px;margin:2px 0 0;accent-color:#818cf8;flex-shrink:0}
+.consent-row span{display:flex;flex-direction:column;gap:6px}
+.consent-row b{font-size:.8rem;line-height:1.5}
+.consent-row small,.privacy-location-summary{font-size:.72rem;color:#a1a1aa;line-height:1.55}
+.shared-profile-details dl{display:grid;grid-template-columns:minmax(110px,1fr) minmax(0,2fr);gap:10px;margin:17px 0 0;font-size:.8rem}
+.shared-profile-details dt{color:#999}
+.shared-profile-details dd{margin:0;overflow-wrap:anywhere;color:#eee}
+.privacy-location-summary{margin-top:12px}
 .solution-panel{margin-top:15px;padding:14px;border:1px solid #3a3650;border-radius:12px;background:#1d1b27}
 .solution-panel h4{margin:12px 0 6px;font-size:.77rem;color:#c7c0ff}
 .solution-panel p,.solution-panel li{color:#ccc;font-size:.77rem}
