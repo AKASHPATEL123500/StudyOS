@@ -13,11 +13,11 @@ npm run dev
 
 ## Routes
 
-Hash-based routes support GitHub Pages: `/#/` student home and `/#/admin` owner workspace. Other views include Learn, Planner, Timer, Insights, Schedule, Projects, Routine and Resources.
+Hash-based routes support GitHub Pages: `/#/` student home and `/#/admin` owner workspace. Views include learning paths, DSA topic lessons, study activity, Planner, Timer, Insights, Schedule, Projects, Routine and Resources.
 
 ## Storage compatibility
 
-Existing IndexedDB database `studyos-2027-local-v1`, object store `store`, key `main` intentionally unchanged, so users upgrading on **the same origin** (even if the URL path changes) keep their data. Rehosting at a different origin creates a separate browser database. Export the old StudyOS backup and restore using Admin > Data & Backup in that case. Never uninstall/clear browser storage without backup.
+Existing IndexedDB database `studyos-2027-local-v1`, object store `store`, key `main` intentionally unchanged, so users upgrading on **the same origin** (even if the URL path changes) keep their data. Idempotent curriculum migration version 1 adds stable-ID curriculum and lesson records without resetting user topics, notes, progress, sessions, tasks or timetable. Legacy v1 backups are upgraded on restore; backup restore still replaces local data only after confirmation. Curriculum JSON imports preview duplicates and only add missing chapters/topics. Rehosting at a different origin creates a separate browser database. Export the old StudyOS backup before moving origins or clearing browser storage.
 
 ## Security
 
@@ -25,8 +25,10 @@ The `/admin` screen is organizational separation only; it is **not authenticated
 
 ## Curriculum fidelity
 
-Seed includes category, subject, chapter names and counts from supplied roadmap. Missing individual subtopics are **not invented**; add them from Admin > Topics. First-day tasks and routine are seeded. Actual progress starts empty.
+SSC CGL, Business & Financial Literacy and DSA in C++ now have named topic checklists. SSC distinguishes syllabus coverage from additional preparation and remains a tracker rather than a lesson library. The first ten DSA topics have structured C++17 lessons with diagrams, dry runs, complexity, common mistakes, practice and deliberately revealed solutions; other DSA curriculum topics show **Lesson being prepared** until reviewed content is published. Their progress remains trackable. Admin includes topic/chapter CRUD, bulk curriculum import, and a structured lesson/practice editor.
 
 ## Notes
 
-Project should be installed and verified locally before public deployment. Existing GitHub workflow at `.github/workflows/deploy.yml` builds and publishes to GitHub Pages. If the PWA service worker caches an older version, refresh after updating. App uses system date; the Asia/Kolkata configuration is not enforced across travel timezones in this local edition.
+Study activity is derived only from saved focus-timer sessions; opening the app, routine tasks, meals, cooking and sleep are not counted. Sessions are grouped by their completion date in `Asia/Kolkata`, so a session crossing midnight is credited to the date on which it ends. Rest days are not marked as failures. The heatmap thresholds and optional daily target can be changed in Admin > Study Activity.
+
+The learning experience does not compile or execute learner code in the browser. `/admin` is a local-first management interface, not a securely private hosted backend. The existing GitHub Pages PWA and deployment workflow are unchanged.

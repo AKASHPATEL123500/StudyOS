@@ -24,8 +24,11 @@ import {
   fmt,
 } from "../components/UI";
 import { uid } from "../seed";
-import { csv, triggerDownload, validateImport } from "../db";
+import { csv, triggerDownload, validateImport, migrateStore } from "../db";
+import { previewCurriculumImport } from "../curriculumImport";
+import type { CurriculumImportPreview } from "../curriculumImport";
 import { activeBlocks, timeOverlap, localDate, studyMinutes } from "../utils";
+import { sessionStudyDate } from "../activity";
 import type {
   Store,
   Category,
@@ -36,7 +39,9 @@ import type {
   TimeBlock,
   Project,
   Resource,
+  Session,
 } from "../types";
+export { AdminLessons } from "./AdminLearning";
 type Kind =
   | "categories"
   | "subjects"
@@ -83,7 +88,9 @@ const definitions: Record<
     fields: [
       ["name", "Name"],
       ["chapterId", "Chapter", "chapter"],
+      ["parentId", "Parent topic (optional)", "topic-parent"],
       ["description", "Description"],
+      ["scope", "Curriculum scope", "topic-scope"],
       ["status", "Status", "status"],
       ["priority", "Priority", "priority"],
       ["estimate", "Estimated minutes", "number"],
@@ -153,6 +160,8 @@ const defaults: Record<Kind, Record<string, any>> = {
     priority: "normal",
     estimate: 0,
     notes: "",
+    parentId: "",
+    scope: "core",
     resourceUrl: "",
     revisionDate: "",
     order: 0,
@@ -209,6 +218,16 @@ function Field({
         x.id,
         `${s.subjects.find((b) => b.id === x.subjectId)?.name || ""} / ${x.name}`,
       ]);
+  if (type === "topic-parent")
+    opts = s.topics
+      .filter((x) => !x.archived && x.chapterId === s.chapters.find((c) => c.id === s.topics.find((t) => t.id === value)?.chapterId)?.id)
+      .map((x) => [x.id, x.name]);
+  if (type === "topic-scope")
+    opts = [
+      ["core", "Core preparation"],
+      ["official", "Syllabus coverage"],
+      ["additional", "Additional preparation"],
+    ];
   if (type === "status")
     opts = [
       ["not-started", "Not started"],
@@ -630,7 +649,10 @@ export function AdminGoals() {
 export function AdminData() {
   const { s, update } = useData();
   const input = useRef<HTMLInputElement>(null);
+  const curriculumInput = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState("");
+  const [curriculumPreview, setCurriculumPreview] = useState<CurriculumImportPreview | null>(null);
+  const [curriculumMessage, setCurriculumMessage] = useState("");
   const backup = () =>
     triggerDownload(
       "focuspilot-backup-" + localDate() + ".json",
@@ -655,6 +677,33 @@ export function AdminData() {
     } catch (e) {
       setMsg("Invalid JSON file: " + String(e));
     }
+  };
+  const previewCurriculumFile = async (file: File) => {
+    try {
+      const raw: unknown = JSON.parse(await file.text());
+      const result = previewCurriculumImport(raw, s);
+      if (!result.valid) {
+        setCurriculumPreview(null);
+        setCurriculumMessage(result.error);
+        return;
+      }
+      setCurriculumPreview(result.data);
+      setCurriculumMessage("");
+    } catch (error) {
+      setCurriculumPreview(null);
+      setCurriculumMessage(`Invalid curriculum JSON: ${String(error)}`);
+    }
+  };
+  const applyCurriculum = () => {
+    if (!curriculumPreview) return;
+    if (!window.confirm(`Import ${curriculumPreview.chapters.length} chapters and ${curriculumPreview.topics.length} topics? Existing curriculum items and all progress will be preserved.`)) return;
+    update((value) => migrateStore({
+      ...value,
+      chapters: [...value.chapters, ...curriculumPreview.chapters],
+      topics: [...value.topics, ...curriculumPreview.topics],
+    }), "Curriculum items imported");
+    setCurriculumMessage("Curriculum imported. Existing items and progress were preserved.");
+    setCurriculumPreview(null);
   };
   return (
     <>
@@ -688,6 +737,19 @@ export function AdminData() {
           <Upload size={17} /> Restore JSON backup
         </Button>
         {msg && <p>{msg}</p>}
+      </Card>
+      <Card className="form-card">
+        <h2>Bulk import curriculum</h2>
+        <p className="muted">Import a JSON object with <code>chapters</code> and <code>topics</code> arrays. Preview additions and duplicates before applying; matching items are never overwritten.</p>
+        <input ref={curriculumInput} type="file" accept=".json,application/json" hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) void previewCurriculumFile(file); event.target.value = ""; }} />
+        <Button variant="ghost" onClick={() => curriculumInput.current?.click()}><Upload size={17}/> Choose curriculum JSON</Button>
+        {curriculumPreview&&<div className="import-preview" role="status">
+          <b>Preview</b>
+          <span>{curriculumPreview.chapters.length} new chapters · {curriculumPreview.topics.length} new topics</span>
+          <small>{curriculumPreview.duplicateChapters} duplicate chapters and {curriculumPreview.duplicateTopics} duplicate topics will be skipped.</small>
+          <Button onClick={applyCurriculum}>Import previewed items</Button>
+        </div>}
+        {curriculumMessage&&<p className="admin-form-message" role="status">{curriculumMessage}</p>}
       </Card>
       <Card className="form-card">
         <h2>CSV exports</h2>
@@ -787,30 +849,125 @@ export function AdminSettings() {
   );
 }
 export function AdminActivity() {
-  const { s } = useData();
+  const { s, update } = useData();
+  const [thresholds, setThresholds] = useState(s.activitySettings.thresholds.map(String));
+  const [dailyTarget, setDailyTarget] = useState(String(s.activitySettings.dailyTargetMinutes));
+  const [message, setMessage] = useState("");
+  const [editing, setEditing] = useState<Session | null>(null);
+  const [editDate, setEditDate] = useState("");
+  const [editMinutes, setEditMinutes] = useState("");
+  const [editNotes, setEditNotes] = useState("");
+  const saveActivitySettings = () => {
+    const values = thresholds.map(Number);
+    const target = Number(dailyTarget);
+    if (
+      values.some((value) => !Number.isFinite(value) || value < 1) ||
+      values.some((value, index) => index > 0 && value <= values[index - 1]) ||
+      !Number.isFinite(target) ||
+      target < 0 ||
+      target > 1440
+    ) {
+      setMessage("Thresholds must be positive and strictly increasing. Target must be 0–1440 minutes.");
+      return;
+    }
+    update(
+      (value) => ({
+        ...value,
+        activitySettings: {
+          ...value.activitySettings,
+          thresholds: values as [number, number, number, number],
+          dailyTargetMinutes: target,
+        },
+      }),
+      "Study activity settings updated",
+    );
+    setMessage("Activity settings saved.");
+  };
+  const openSession = (session: Session) => {
+    setEditing(session);
+    setEditDate(sessionStudyDate(session, s.activitySettings.timeZone));
+    setEditMinutes(String(session.seconds / 60));
+    setEditNotes(session.notes);
+  };
+  const saveSessionCorrection = () => {
+    if (!editing || !/^\d{4}-\d{2}-\d{2}$/.test(editDate)) return;
+    const seconds = Math.round(Number(editMinutes) * 60);
+    if (!Number.isFinite(seconds) || seconds <= 0) {
+      setMessage("Focused minutes must be greater than zero.");
+      return;
+    }
+    if (!window.confirm("Correct this recorded session? Its activity date and focused duration will change.")) return;
+    const originalDate = sessionStudyDate(editing, s.activitySettings.timeZone);
+    update(
+      (value) => ({
+        ...value,
+        sessions: value.sessions.map((session) =>
+          session.id === editing.id
+            ? {
+                ...session,
+                date: editDate,
+                seconds,
+                notes: editNotes,
+                dateCorrected: editing.dateCorrected || editDate !== originalDate,
+              }
+            : session,
+        ),
+      }),
+      "Study session corrected",
+    );
+    setEditing(null);
+  };
   return (
     <>
       <div className="admin-page-head">
         <div>
-          <span className="eyebrow">CHANGE HISTORY</span>
-          <h1>Activity log</h1>
+          <span className="eyebrow">STUDY ACTIVITY CONTROLS</span>
+          <h1>Activity settings</h1>
+          <p>Configure activity levels and correct real timer records.</p>
         </div>
       </div>
-      {s.audit.length ? (
-        <Card className="activity-list">
-          {s.audit.map((a) => (
-            <div className="activity-item" key={a.id}>
-              <span className="activity-dot" />
-              <div>
-                <b>{a.message}</b>
-                <small>{new Date(a.at).toLocaleString("en-IN")}</small>
-              </div>
-            </div>
+      <Card className="form-card">
+        <h2>Heatmap thresholds</h2>
+        <p className="muted">Minutes per day for intensity levels 1 through 4. Zero minutes remains no activity.</p>
+        <div className="editor-pair">
+          {thresholds.map((value, index) => (
+            <label className="field-label" key={index}>
+              Level {index + 1} starts at (minutes)
+              <input type="number" min="1" value={value} onChange={(event) => setThresholds((current) => current.map((item, position) => position === index ? event.target.value : item))} />
+            </label>
           ))}
-        </Card>
-      ) : (
-        <Empty title="No activity yet" />
-      )}
+        </div>
+        <label className="field-label">Optional daily study target (minutes)<input type="number" min="0" max="1440" value={dailyTarget} onChange={(event) => setDailyTarget(event.target.value)} /></label>
+        <Button onClick={saveActivitySettings}>Save activity settings</Button>
+        {message && <p role="status" className="admin-form-message">{message}</p>}
+      </Card>
+      <Section title={`Recorded study sessions (${s.sessions.length})`}>
+        {s.sessions.length ? (
+          <Card className="admin-list">
+            {[...s.sessions].sort((a, b) => b.createdAt - a.createdAt).map((session) => (
+              <div className="admin-item" key={session.id}>
+                <div>
+                  <b>{s.subjects.find((subject) => subject.id === session.subjectId)?.name || "Study session"}</b>
+                  <small>{sessionStudyDate(session, s.activitySettings.timeZone)} · {Math.round(session.seconds / 60)} min{session.notes ? ` · ${session.notes}` : ""}</small>
+                </div>
+                <button className="icon-btn" aria-label="Correct study session" onClick={() => openSession(session)}><Pencil size={16} /></button>
+              </div>
+            ))}
+          </Card>
+        ) : <Empty title="No recorded sessions" subtitle="Only focused timer sessions count as study activity." />}
+      </Section>
+      <Section title="Recent admin changes">
+        {s.audit.length ? <Card className="activity-list">{s.audit.slice(0, 20).map((audit) => (
+          <div className="activity-item" key={audit.id}><span className="activity-dot" /><div><b>{audit.message}</b><small>{new Date(audit.at).toLocaleString("en-IN")}</small></div></div>
+        ))}</Card> : <Empty title="No changes recorded" />}
+      </Section>
+      {editing && <div className="modal-backdrop"><section className="modal" role="dialog" aria-modal="true" aria-label="Correct study session">
+        <h2>Correct study session</h2>
+        <label className="field-label">Activity date ({s.activitySettings.timeZone})<input type="date" value={editDate} onChange={(event) => setEditDate(event.target.value)} /></label>
+        <label className="field-label">Focused minutes<input type="number" min="0.1" step="0.1" value={editMinutes} onChange={(event) => setEditMinutes(event.target.value)} /></label>
+        <label className="field-label">Session notes<textarea rows={3} value={editNotes} onChange={(event) => setEditNotes(event.target.value)} /></label>
+        <div className="modal-actions"><Button variant="ghost" onClick={() => setEditing(null)}>Cancel</Button><Button onClick={saveSessionCorrection}>Confirm correction</Button></div>
+      </section></div>}
     </>
   );
 }

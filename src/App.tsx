@@ -4,6 +4,8 @@ import { StudentLayout } from "./layouts/StudentLayout";
 import { AdminLayout } from "./layouts/AdminLayout";
 import { Home } from "./features/Home";
 import { Learning } from "./features/Learning";
+import { DsaLearning } from "./features/DsaLearning";
+import { StudyActivity } from "./features/ActivityHeatmap";
 import { Planner } from "./features/Planner";
 import { Timer } from "./features/Timer";
 import {
@@ -21,6 +23,7 @@ import {
   AdminData,
   AdminSettings,
   AdminActivity,
+  AdminLessons,
 } from "./features/Admin";
 function Routes() {
   const path = useRoute();
@@ -39,6 +42,8 @@ function Routes() {
       <AdminCrud kind="chapters" />
     ) : path === "/admin/topics" ? (
       <AdminCrud kind="topics" />
+    ) : path === "/admin/lessons" ? (
+      <AdminLessons />
     ) : path === "/admin/tasks" ? (
       <AdminCrud kind="tasks" />
     ) : path === "/admin/timetable" ? (
@@ -61,6 +66,8 @@ function Routes() {
       <Home />
     ) : path === "/learn" ? (
       <Learning />
+    ) : path.startsWith("/learn/topic/") ? (
+    <DsaLearning topicId={path.split("/")[3] || ""} />
     ) : path.startsWith("/learn/") ? (
       <Learning key={path} categoryId={path.split("/")[2]} />
     ) : path === "/planner" ? (
@@ -69,6 +76,8 @@ function Routes() {
       <Timer />
     ) : path === "/analytics" ? (
       <Insights />
+    ) : path === "/activity" ? (
+      <StudyActivity />
     ) : path === "/timetable" ? (
       <Schedule />
     ) : path === "/projects" ? (
